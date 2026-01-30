@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Input Matrix</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;600;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-blue: #00d2ff;
+            --neon-pink: #ff007a;
+            --surface: #0f172a;
+            --panel: rgba(30, 41, 59, 0.7);
+            --accent: #38bdf8;
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--surface);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0, transparent 50%), 
+                radial-gradient(at 100% 100%, rgba(255, 0, 122, 0.1) 0, transparent 50%);
+            color: #f1f5f9;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .navbar {
+            width: 100%;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+        }
+
+        .logo { font-weight: 900; letter-spacing: 2px; color: var(--neon-blue); font-size: 1.2rem; }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin: 40px 0;
+            width: 90%;
+            max-width: 900px;
+        }
+
+        .metric-tile {
+            background: var(--panel);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric-tile::before {
+            content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--accent);
+        }
+
+        .label { font-family: 'JetBrains Mono'; font-size: 10px; text-transform: uppercase; color: #94a3b8; letter-spacing: 2px; }
+        .value { font-size: 2.5rem; font-weight: 600; display: block; margin-top: 5px; }
+
+        #canvas {
+            width: 90vw;
+            max-width: 1000px;
+            height: 500px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 30px;
+            border: 2px solid rgba(255,255,255,0.05);
+            position: relative;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        .target {
+            width: 70px;
+            height: 70px;
+            background: white;
+            border-radius: 18px;
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0 30px var(--neon-blue);
+            color: var(--surface);
+            font-weight: 900;
+            font-size: 1.5rem;
+            transform-origin: center;
+        }
+
+        .target:active { transform: scale(0.9); }
+
+        .keyboard-ui {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            text-align: center;
+        }
+
+        #input-stream {
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid var(--neon-pink);
+            font-family: 'JetBrains Mono';
+            font-size: 3rem;
+            color: white;
+            text-align: center;
+            width: 80%;
+            outline: none;
+            padding: 10px;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 40px;
+            background: var(--panel);
+            padding: 10px;
+            border-radius: 50px;
+            display: flex;
+            gap: 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .btn {
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .btn.active { background: var(--accent); color: var(--surface); box-shadow: 0 0 20px var(--accent); }
+
+        .hidden { display: none !important; }
+
+        .ripple {
+            position: absolute;
+            border: 2px solid var(--neon-pink);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: ripple-out 0.6s ease-out forwards;
+        }
+
+        @keyframes ripple-out {
+            from { width: 0; height: 0; opacity: 1; }
+            to { width: 100px; height: 100px; opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">MATRIX // EFFICIENCY</div>
+        <div id="status-tag" style="font-size: 0.7rem; color: var(--neon-pink)">● SYSTEM READY</div>
+    </nav>
+
+    <div class="dashboard">
+        <div class="metric-tile">
+            <span class="label">Response Delta</span>
+            <span id="timer" class="value">0.00</span>
+        </div>
+        <div class="metric-tile">
+            <span class="label">Precision Index</span>
+            <span id="accuracy" class="value">100%</span>
+        </div>
+        <div class="metric-tile">
+            <span class="label">Node Errors</span>
+            <span id="errors" class="value">0</span>
+        </div>
+    </div>
+
+    <div id="canvas">
+        <div id="target-container"></div>
+        <div id="keyboard-container" class="hidden keyboard-ui">
+            <span class="label">Decrypt Protocol:</span><br>
+            <h1 id="phrase">OVERRIDE_SYSTEM</h1>
+            <input type="text" id="input-stream" spellcheck="false" autocomplete="off">
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="mouse-btn" onclick="initTest('mouse')">MOUSE.EXE</button>
+        <button class="btn" id="keyboard-btn" onclick="initTest('keyboard')">KEYS.SH</button>
+        <button class="btn" id="touch-btn" onclick="initTest('touch')">TOUCH.IO</button>
+    </div>
+
+    <script>
+        let startTime, timerInterval, errors = 0, hits = 0, total = 0;
+        const canvas = document.getElementById('canvas');
+        const stream = document.getElementById('input-stream');
+
+        function initTest(type) {
+            document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`${type}-btn`).classList.add('active');
+            
+            resetSystem();
+            if(type === 'keyboard') {
+                document.getElementById('keyboard-container').classList.remove('hidden');
+                stream.focus();
+            } else {
+                spawnNode();
+            }
+            
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                let delta = (Date.now() - startTime) / 1000;
+                document.getElementById('timer').innerText = delta.toFixed(2);
+            }, 10);
+        }
+
+        function resetSystem() {
+            clearInterval(timerInterval);
+            errors = 0; hits = 0; total = 0;
+            document.getElementById('target-container').innerHTML = '';
+            document.getElementById('keyboard-container').classList.add('hidden');
+            updateUI();
+        }
+
+        function spawnNode() {
+            const container = document.getElementById('target-container');
+            container.innerHTML = '';
+            const node = document.createElement('div');
+            node.className = 'target';
+            
+            const maxX = canvas.offsetWidth - 80;
+            const maxY = canvas.offsetHeight - 80;
+            
+            node.style.left = Math.random() * maxX + 'px';
+            node.style.top = Math.random() * maxY + 'px';
+            node.innerText = 10 - hits;
+            
+            node.onclick = (e) => {
+                e.stopPropagation();
+                hits++; total++;
+                if(hits < 10) spawnNode();
+                else complete();
+                updateUI();
+            };
+            container.appendChild(node);
+        }
+
+        stream.oninput = () => {
+            if(stream.value.toUpperCase() === "OVERRIDE_SYSTEM") {
+                hits = 1; total = 1; complete();
+            }
+        };
+
+        canvas.onclick = (e) => {
+            if(e.target.id === 'canvas') {
+                errors++; total++;
+                createRipple(e.clientX, e.clientY);
+                updateUI();
+            }
+        };
+
+        function createRipple(x, y) {
+            const r = document.createElement('div');
+            r.className = 'ripple';
+            r.style.left = (x - 50) + 'px';
+            r.style.top = (y - 50) + 'px';
+            document.body.appendChild(r);
+            setTimeout(() => r.remove(), 600);
+        }
+
+        function updateUI() {
+            document.getElementById('errors').innerText = errors;
+            const acc = total === 0 ? 100 : Math.round((hits/total)*100);
+            document.getElementById('accuracy').innerText = acc + "%";
+        }
+
+        function complete() {
+            clearInterval(timerInterval);
+            const finalTime = document.getElementById('timer').innerText;
+            alert(`AUDIT COMPLETE\nExecution Time: ${finalTime}s\nPrecision: ${document.getElementById('accuracy').innerText}`);
+        }
+    </script>
+</body>
+</html>
